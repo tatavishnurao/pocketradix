@@ -7,6 +7,9 @@ use crate::node::{Node, NodeId};
 pub struct PrefixMatch {
     /// Number of leading query tokens that are cached.
     pub matched_tokens: usize,
+    /// Last node reached, including an edge that matched only partially.
+    /// The root is returned when no tokens match.
+    pub last_node: NodeId,
     /// Pages backing the matched tokens, in order.
     pub pages: Vec<u32>,
 }
@@ -46,8 +49,32 @@ impl RadixTree {
     }
 
     /// Returns the longest cached prefix of `key` and the pages that back it.
-    pub fn match_prefix(&self, _key: &[u32]) -> PrefixMatch {
-        todo!()
+    /// Each edge must have one page entry per token.
+    pub fn match_prefix(&self, key: &[u32]) -> PrefixMatch {
+        let mut result = PrefixMatch {
+            matched_tokens: 0,
+            last_node: self.root,
+            pages: Vec::new(),
+        };
+        while let Some(&token) = key.get(result.matched_tokens) {
+            let Some(child) = self.child_for(result.last_node, token) else {
+                break;
+            };
+            let node = &self.nodes[child.0 as usize];
+            let matched = node
+                .key
+                .iter()
+                .zip(&key[result.matched_tokens..])
+                .take_while(|(a, b)| a == b)
+                .count();
+            result.pages.extend_from_slice(&node.pages[..matched]);
+            result.matched_tokens += matched;
+            result.last_node = child;
+            if matched < node.key.len() {
+                break;
+            }
+        }
+        result
     }
 
     /// Inserts `key` with its backing `pages`, splitting edges where needed.
