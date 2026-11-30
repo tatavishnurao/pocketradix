@@ -6,6 +6,7 @@ use radix_core::{
 fn add_child(tree: &mut RadixTree, token: u32) -> NodeId {
     let id = NodeId(tree.nodes.len().try_into().unwrap());
     tree.nodes.push(Node {
+        terminal: true,
         key: vec![token, 99],
         pages: vec![token],
         children: vec![],

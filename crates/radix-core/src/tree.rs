@@ -28,6 +28,7 @@ impl RadixTree {
     pub fn new() -> Self {
         Self {
             nodes: vec![Node {
+                terminal: true,
                 key: Vec::new(),
                 pages: Vec::new(),
                 children: Vec::new(),
@@ -77,9 +78,73 @@ impl RadixTree {
         result
     }
 
-    /// Inserts `key` with its backing `pages`, splitting edges where needed.
-    pub fn insert(&mut self, _key: &[u32], _pages: &[u32]) {
-        todo!()
+    /// Inserts a sequence, returning incoming pages already backed by the cache.
+    /// Existing cached pages win. One distinct page entry is required per token;
+    /// newly retained pages must not already be owned by this tree.
+    /// Panics before mutation if key and page lengths differ.
+    pub fn insert(&mut self, key: &[u32], pages: &[u32]) -> Vec<u32> {
+        assert_eq!(
+            key.len(),
+            pages.len(),
+            "one page entry is required per token"
+        );
+        let mut parent = self.root;
+        let mut offset = 0;
+        let mut duplicate_pages = Vec::new();
+        while offset < key.len() {
+            let Some(child) = self.child_for(parent, key[offset]) else {
+                let id = NodeId(self.nodes.len().try_into().expect("node arena exhausted"));
+                self.nodes.push(Node {
+                    terminal: true,
+                    key: key[offset..].to_vec(),
+                    pages: pages[offset..].to_vec(),
+                    children: Vec::new(),
+                    parent: Some(parent),
+                    lock_ref: 0,
+                    last_access: 0,
+                });
+                self.nodes[parent.0 as usize].children.push(id);
+                return duplicate_pages;
+            };
+            let index = child.0 as usize;
+            let matched = self.nodes[index]
+                .key
+                .iter()
+                .zip(&key[offset..])
+                .take_while(|(a, b)| a == b)
+                .count();
+            duplicate_pages.extend_from_slice(&pages[offset..offset + matched]);
+            offset += matched;
+            if matched < self.nodes[index].key.len() {
+                // Keep the original node id on the suffix so active locks remain valid.
+                let middle = NodeId(self.nodes.len().try_into().expect("node arena exhausted"));
+                let suffix_key = self.nodes[index].key.split_off(matched);
+                let suffix_pages = self.nodes[index].pages.split_off(matched);
+                let prefix_key = std::mem::replace(&mut self.nodes[index].key, suffix_key);
+                let prefix_pages = std::mem::replace(&mut self.nodes[index].pages, suffix_pages);
+                self.nodes.push(Node {
+                    terminal: offset == key.len(),
+                    key: prefix_key,
+                    pages: prefix_pages,
+                    children: vec![child],
+                    parent: Some(parent),
+                    lock_ref: self.nodes[index].lock_ref,
+                    last_access: self.nodes[index].last_access,
+                });
+                self.nodes[index].parent = Some(middle);
+                let link = self.nodes[parent.0 as usize]
+                    .children
+                    .iter_mut()
+                    .find(|id| **id == child)
+                    .expect("child link exists");
+                *link = middle;
+                parent = middle;
+            } else {
+                parent = child;
+            }
+        }
+        self.nodes[parent.0 as usize].terminal = true;
+        duplicate_pages
     }
 }
 

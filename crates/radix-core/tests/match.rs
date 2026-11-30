@@ -8,6 +8,7 @@ use radix_core::{
 fn edge(tree: &mut RadixTree, parent: NodeId, key: &[u32], pages: &[u32]) -> NodeId {
     let id = NodeId(tree.nodes.len() as u32);
     tree.nodes.push(Node {
+        terminal: true,
         key: key.to_vec(),
         pages: pages.to_vec(),
         children: vec![],
