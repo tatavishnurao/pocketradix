@@ -4,6 +4,8 @@ A RadixAttention-style prefix cache for LLM serving, starting with a pure-CPU, z
 
 Milestone 1 in progress: CPU radix tree
 
+Completed: Phase A, T0 (oracle) and T1 (arena nodes and child lookup). Next: T2 (prefix matching).
+
 ## Layout
 
 - `Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`: workspace and tooling
