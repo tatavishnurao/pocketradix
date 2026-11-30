@@ -14,3 +14,16 @@ Rules the tree must hold after every operation. `invariants::check` enforces the
   Why: locking a child locks its path, so a parent can never look less pinned than a child.
 - Matching a prompt never returns pages for tokens that were not an exact prefix.
   Why: returning KV pages for a non-matching prefix would silently produce wrong output.
+
+## Current checker scope
+
+`check` validates root shape, nonempty edges, parent/child links, reachability,
+unique sibling first tokens, one page entry per token, unique page ownership,
+and parent lock counts. The arena currently contains only live nodes.
+
+Split preservation, eviction safety and matching correctness require operation
+history and are verified by operation tests, rather than a single snapshot.
+Token accounting currently has no independent counters to compare. Unary nodes
+are accepted because the node layout has no terminal marker to distinguish a
+valid stored prefix from an unnecessary unary node. These checks need extending
+as insertion, terminal metadata and eviction are implemented.
