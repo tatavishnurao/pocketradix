@@ -1,4 +1,4 @@
-//! Radix tree skeleton. Bodies are filled in milestone 1.
+//! Arena-backed radix tree. Matching and insertion are filled in milestone 1.
 
 use crate::node::{Node, NodeId};
 
@@ -23,7 +23,26 @@ pub struct RadixTree {
 impl RadixTree {
     /// Creates an empty tree containing only the root.
     pub fn new() -> Self {
-        todo!()
+        Self {
+            nodes: vec![Node {
+                key: Vec::new(),
+                pages: Vec::new(),
+                children: Vec::new(),
+                parent: None,
+                lock_ref: 0,
+                last_access: 0,
+            }],
+            root: NodeId(0),
+        }
+    }
+
+    /// Finds a child whose edge starts with `token`.
+    pub fn child_for(&self, parent: NodeId, token: u32) -> Option<NodeId> {
+        self.nodes[parent.0 as usize]
+            .children
+            .iter()
+            .copied()
+            .find(|id| self.nodes[id.0 as usize].key.first() == Some(&token))
     }
 
     /// Returns the longest cached prefix of `key` and the pages that back it.
