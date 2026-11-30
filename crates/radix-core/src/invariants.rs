@@ -11,7 +11,83 @@ pub struct InvariantError {
     pub detail: String,
 }
 
-/// Checks every invariant on `_tree`. Returns the first violation found.
-pub fn check(_tree: &RadixTree) -> Result<(), InvariantError> {
-    todo!()
+/// Checks the current arena's structure and page and lock consistency.
+/// Operation history (such as preservation across a split) requires operation tests.
+pub fn check(tree: &RadixTree) -> Result<(), InvariantError> {
+    let fail = |rule, detail: String| Err(InvariantError { rule, detail });
+    let root = tree.root.0 as usize;
+    if root >= tree.nodes.len() {
+        return fail("root", "root index is outside the arena".into());
+    }
+    let node = &tree.nodes[root];
+    if node.parent.is_some() || !node.key.is_empty() || !node.pages.is_empty() {
+        return fail("root", "root must have no parent, tokens or pages".into());
+    }
+    let mut seen = vec![false; tree.nodes.len()];
+    let mut pages = std::collections::HashSet::new();
+    let mut pending = vec![tree.root];
+    while let Some(id) = pending.pop() {
+        let index = id.0 as usize;
+        if seen[index] {
+            return fail(
+                "topology",
+                format!("node {index} is reached more than once"),
+            );
+        }
+        seen[index] = true;
+        let node = &tree.nodes[index];
+        if index != root && node.key.is_empty() {
+            return fail("edge", format!("node {index} has an empty edge"));
+        }
+        if node.key.len() != node.pages.len() {
+            return fail(
+                "pages",
+                format!("node {index} needs one page entry per token"),
+            );
+        }
+        for page in &node.pages {
+            if !pages.insert(*page) {
+                return fail(
+                    "page_ownership",
+                    format!("page {page} is owned more than once"),
+                );
+            }
+        }
+        let mut first_tokens = std::collections::HashSet::new();
+        for child_id in &node.children {
+            let child_index = child_id.0 as usize;
+            let Some(child) = tree.nodes.get(child_index) else {
+                return fail(
+                    "topology",
+                    format!("child {child_index} is outside the arena"),
+                );
+            };
+            if child.parent != Some(id) || child_index == root {
+                return fail(
+                    "topology",
+                    format!("child {child_index} has an invalid parent"),
+                );
+            }
+            let Some(token) = child.key.first() else {
+                return fail("edge", format!("child {child_index} has an empty edge"));
+            };
+            if !first_tokens.insert(*token) {
+                return fail(
+                    "siblings",
+                    format!("node {index} repeats first token {token}"),
+                );
+            }
+            if child.lock_ref > node.lock_ref {
+                return fail(
+                    "locks",
+                    format!("child {child_index} is more locked than parent {index}"),
+                );
+            }
+            pending.push(*child_id);
+        }
+    }
+    if let Some(index) = seen.iter().position(|visited| !visited) {
+        return fail("topology", format!("node {index} is unreachable"));
+    }
+    Ok(())
 }
