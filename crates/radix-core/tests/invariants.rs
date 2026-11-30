@@ -6,6 +6,7 @@ use radix_core::{
 fn valid() -> RadixTree {
     let mut tree = RadixTree::new();
     tree.nodes.push(Node {
+        terminal: true,
         key: vec![1, 2],
         pages: vec![10, 11],
         children: vec![],
@@ -82,4 +83,24 @@ fn invariants_reject_broken_rules() {
     for (rule, tree) in cases {
         assert_eq!(check(&tree).unwrap_err().rule, rule);
     }
+}
+
+#[test]
+fn invariants_reject_unnecessary_unary_node() {
+    let mut t = valid();
+    let parent = NodeId(1);
+    t.nodes.push(Node {
+        terminal: true,
+        key: vec![3],
+        pages: vec![12],
+        children: vec![],
+        parent: Some(parent),
+        lock_ref: 0,
+        last_access: 0,
+    });
+    t.nodes[1].children.push(NodeId(2));
+    t.nodes[1].terminal = false;
+    assert_eq!(check(&t).unwrap_err().rule, "compression");
+    t.nodes[1].terminal = true;
+    check(&t).unwrap();
 }

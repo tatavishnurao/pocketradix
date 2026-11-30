@@ -4,7 +4,8 @@ A RadixAttention-style prefix cache for LLM serving, starting with a pure-CPU, z
 
 Milestone 1 in progress: CPU radix tree
 
-Completed: Phase A, T0 (oracle) and T1 (arena nodes and child lookup), and T2 (prefix matching). Next: T3 (insert and split).
+Completed: Phase A, T0–T4 (oracle, arena, match, insert/split, invariant checks).
+Phase B: T5 path locks implemented and verified through locked splits. Next: T6 (LRU eviction).
 
 ## Layout
 

@@ -45,6 +45,24 @@ pub fn check(tree: &RadixTree) -> Result<(), InvariantError> {
                 format!("node {index} needs one page entry per token"),
             );
         }
+        if index != root && node.children.len() == 1 && !node.terminal && node.lock_ref == 0 {
+            return fail(
+                "compression",
+                format!("node {index} is an unnecessary unary node"),
+            );
+        }
+        let child_locks: u64 = node
+            .children
+            .iter()
+            .filter_map(|id| tree.nodes.get(id.0 as usize))
+            .map(|child| u64::from(child.lock_ref))
+            .sum();
+        if child_locks > u64::from(node.lock_ref) {
+            return fail(
+                "locks",
+                format!("node {index} cannot account for descendant locks"),
+            );
+        }
         for page in &node.pages {
             if !pages.insert(*page) {
                 return fail(

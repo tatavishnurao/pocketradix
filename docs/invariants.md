@@ -23,7 +23,13 @@ and parent lock counts. The arena currently contains only live nodes.
 
 Split preservation, eviction safety and matching correctness require operation
 history and are verified by operation tests, rather than a single snapshot.
-Token accounting currently has no independent counters to compare. Unary nodes
-are accepted because the node layout has no terminal marker to distinguish a
-valid stored prefix from an unnecessary unary node. These checks need extending
-as insertion, terminal metadata and eviction are implemented.
+Token accounting currently has no independent counters to compare. Every live
+node owns one distinct page entry per token. Non-root unary nodes must be
+terminal or locked. Terminal metadata records inserted sequence endpoints.
+Parent counters must cover the sum of immediate child lock counts.
+
+Insertion preserves the existing suffix node ID and children when splitting,
+and copies its lock count into the new prefix node. Active locks can therefore
+be released using their original node IDs. Duplicate incoming prefix pages are
+returned to the caller; only pages for the uncached suffix become tree-owned.
+Incoming pages must be distinct allocations not already owned by the tree.
