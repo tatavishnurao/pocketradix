@@ -8,6 +8,7 @@ use radix_core::{
 fn edge(tree: &mut RadixTree, parent: NodeId, key: &[u32], pages: &[u32]) -> NodeId {
     let id = NodeId(tree.nodes.len() as u32);
     tree.nodes.push(Node {
+        active: true,
         terminal: true,
         key: key.to_vec(),
         pages: pages.to_vec(),
@@ -22,7 +23,7 @@ fn edge(tree: &mut RadixTree, parent: NodeId, key: &[u32], pages: &[u32]) -> Nod
 
 #[test]
 fn match_empty_tree_and_query() {
-    let tree = RadixTree::new();
+    let mut tree = RadixTree::new();
     for query in [vec![], vec![1, 2]] {
         let result = tree.match_prefix(&query);
         assert_eq!(result.matched_tokens, 0);
