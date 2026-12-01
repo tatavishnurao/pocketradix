@@ -20,7 +20,7 @@ pub fn check(tree: &RadixTree) -> Result<(), InvariantError> {
         return fail("root", "root index is outside the arena".into());
     }
     let node = &tree.nodes[root];
-    if node.parent.is_some() || !node.key.is_empty() || !node.pages.is_empty() {
+    if !node.active || node.parent.is_some() || !node.key.is_empty() || !node.pages.is_empty() {
         return fail("root", "root must have no parent, tokens or pages".into());
     }
     let mut seen = vec![false; tree.nodes.len()];
@@ -36,6 +36,9 @@ pub fn check(tree: &RadixTree) -> Result<(), InvariantError> {
         }
         seen[index] = true;
         let node = &tree.nodes[index];
+        if !node.active {
+            return fail("topology", format!("inactive node {index} is reachable"));
+        }
         if index != root && node.key.is_empty() {
             return fail("edge", format!("node {index} has an empty edge"));
         }
@@ -104,7 +107,11 @@ pub fn check(tree: &RadixTree) -> Result<(), InvariantError> {
             pending.push(*child_id);
         }
     }
-    if let Some(index) = seen.iter().position(|visited| !visited) {
+    if let Some(index) = seen
+        .iter()
+        .enumerate()
+        .position(|(i, visited)| !visited && tree.nodes[i].active)
+    {
         return fail("topology", format!("node {index} is unreachable"));
     }
     Ok(())
