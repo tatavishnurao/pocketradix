@@ -23,7 +23,7 @@ fn path(tree: &RadixTree, node: NodeId) -> Result<Vec<NodeId>, LockError> {
             .nodes
             .get(current.0 as usize)
             .ok_or(LockError::InvalidPath)?;
-        if !seen.insert(current) {
+        if !entry.active || !seen.insert(current) {
             return Err(LockError::InvalidPath);
         }
         result.push(current);
@@ -89,5 +89,6 @@ pub fn dec_lock(tree: &mut RadixTree, node: NodeId) -> Result<(), LockError> {
     for id in path {
         tree.nodes[id.0 as usize].lock_ref -= 1;
     }
+    crate::evict::compact(tree);
     Ok(())
 }
