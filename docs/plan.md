@@ -16,8 +16,8 @@ Run `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings 
 | Scope | Evidence | Remaining gate |
 |---|---|---|
 | T0–T4 CPU tree | Oracle hand cases, split/page tests, invariant failure tests, 10,000 generated insert/match cases | Random tests provide evidence, not exhaustive proof |
-| T5–T7 ownership under pressure | Fixed 32-page pool, 10,000 generated sequences of up to 79 insert/match/lock/unlock/evict/allocate/free operations; invariants and ownership checked after each operation; oracle tracks surviving prefixes | T8 trace replay is still missing |
-| Phase A+B exit | Current tests cover cached-prefix agreement, locked-page survival and page conservation under pressure | Full planned exit includes trace replay and has not been achieved |
+| T5–T7 ownership under pressure | Fixed 32-page pool, 10,000 generated sequences of up to 79 insert/match/lock/unlock/evict/allocate/free operations; invariants and ownership checked after each operation; oracle tracks surviving prefixes | T8 deterministic trace/replay now passes its pressure scenario |
+| Phase A+B exit | Current tests cover cached-prefix agreement, locked-page survival and page conservation under pressure | CPU pressure and trace/replay gates pass; this is test evidence rather than an exhaustive proof |
 | T9–T12 engine | No runner, scheduler, or benchmark implementation exists | HF token comparison, cache on/off equivalence, streaming boundaries, concurrency baseline, fairness, TTFT/ITL and memory measurements remain unverified |
 
 T7 adds a private cache tree and owner ledger: every page is free, request-owned,
@@ -37,3 +37,24 @@ the generated failing seed are retained.
 T6 eviction scans the arena and keeps inactive slots; metadata growth and
 scan costs remain engineering limits. No engine throughput or latency benefit
 can be claimed from these CPU correctness tests.
+
+## T8 trace and replay
+
+`cargo run --example replay` emits JSON lines and verifies an identical replay.
+Opt-in `kv_pool::trace::TracedCache` owns its PageCache and records allocation,
+free, insertion, match, lock, unlock and eviction, including rejected operations.
+Each split has a separate event line. Each operation includes inputs, outcome,
+and pre/post cache state: node IDs, page IDs, timestamps, locks, owner ledger,
+clock and free-list order. Eviction is explained by selecting unlocked leaves
+in `(last_access, node ID)` order from the recorded state, cascading after each
+removal. A header and checked footer detect incomplete traces. Replay checks
+all outcomes, split events and states, running ownership/invariant checks after
+every operation. It rejects edited, reordered or truncated records.
+
+Snapshots currently use Rust Debug text inside versioned JSON: replay is for
+the same implementation, with no compatibility promise across code versions.
+Tracing buffers full snapshots in memory and is intended for CPU diagnostics,
+not production performance measurement. Calls through bare PageCache/radix-core
+are not traced. The replay example covers pressure and lock protection; the
+32-page randomized pressure suite remains a separate gate. Model correctness,
+GPU memory sizing, serving and latency/throughput remain unverified until T9–T12.
