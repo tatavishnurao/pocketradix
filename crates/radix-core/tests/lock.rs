@@ -9,6 +9,7 @@ fn tree() -> RadixTree {
     for (parent, token) in [(0, 1), (1, 2), (1, 3)] {
         let id = NodeId(t.nodes.len() as u32);
         t.nodes.push(Node {
+            active: true,
             terminal: true,
             key: vec![token],
             pages: vec![token],
