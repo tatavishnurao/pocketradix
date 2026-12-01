@@ -7,6 +7,8 @@ pub struct NodeId(pub u32);
 /// One edge of the radix tree: the token run leading into this node.
 #[derive(Debug, Clone)]
 pub struct Node {
+    /// False for an evicted arena slot; IDs are never reused.
+    pub active: bool,
     /// Whether an inserted sequence ends at this node.
     pub terminal: bool,
     /// Token ids on the edge from the parent to this node.
