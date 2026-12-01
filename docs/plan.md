@@ -5,6 +5,35 @@
 | radix tree (match, split, insert) | crates/radix-core/src/tree.rs | proptest vs Oracle, 10,000 cases | 1 |
 | locks | lock.rs | no locked node is ever evicted | 1 |
 | LRU eviction | evict.rs | invariants hold after every op | 1 |
-| KV page pool | crates/kv-pool (not created yet) | pool size matches hand computation | 2 |
+| KV page pool | crates/kv-pool | pool size matches hand computation | 2 |
 | model forward | crates/runner (not created yet) | greedy tokens match Hugging Face for 50 tokens | 3 |
 | scheduler + measurement | crates/scheduler, bench/ (not created yet) | tailbench TTFT/ITL on shared-prefix workload | 4-6 |
+
+## Verification review (2026-12-01)
+
+Run `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`.
+
+| Scope | Evidence | Remaining gate |
+|---|---|---|
+| T0–T4 CPU tree | Oracle hand cases, split/page tests, invariant failure tests, 10,000 generated insert/match cases | Random tests provide evidence, not exhaustive proof |
+| T5–T7 ownership under pressure | Fixed 32-page pool, 10,000 generated sequences of up to 79 insert/match/lock/unlock/evict/allocate/free operations; invariants and ownership checked after each operation; oracle tracks surviving prefixes | T8 trace replay is still missing |
+| Phase A+B exit | Current tests cover cached-prefix agreement, locked-page survival and page conservation under pressure | Full planned exit includes trace replay and has not been achieved |
+| T9–T12 engine | No runner, scheduler, or benchmark implementation exists | HF token comparison, cache on/off equivalence, streaming boundaries, concurrency baseline, fairness, TTFT/ITL and memory measurements remain unverified |
+
+T7 adds a private cache tree and owner ledger: every page is free, request-owned,
+or tree-owned. Insert automatically releases duplicate prefix pages; eviction
+returns pages already released. Allocation and invalid ownership operations are
+atomic. `check()` compares the ledger against actual tree pages and the free list.
+This CPU model assigns one page per token; GPU KV storage and byte sizing are not
+implemented. Request IDs must identify allocation lifetimes: callers must not
+reuse stale page handles. The raw radix-core API remains a lower-level API whose
+callers must enforce ownership; the pool wrapper enforces these transitions.
+
+The pressure suite exposed and fixed an eviction bug: removing all children of
+a locked fork must preserve the remaining prefix as terminal so a later
+extension satisfies the compression invariant. A deterministic regression and
+the generated failing seed are retained.
+
+T6 eviction scans the arena and keeps inactive slots; metadata growth and
+scan costs remain engineering limits. No engine throughput or latency benefit
+can be claimed from these CPU correctness tests.
