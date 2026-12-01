@@ -1,4 +1,5 @@
 //! Fixed-capacity page ownership for requests and a radix cache.
+pub mod trace;
 use radix_core::{
     evict::evict_pages,
     invariants,
