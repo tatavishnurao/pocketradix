@@ -6,6 +6,7 @@ use radix_core::{
 fn valid() -> RadixTree {
     let mut tree = RadixTree::new();
     tree.nodes.push(Node {
+        active: true,
         terminal: true,
         key: vec![1, 2],
         pages: vec![10, 11],
@@ -90,6 +91,7 @@ fn invariants_reject_unnecessary_unary_node() {
     let mut t = valid();
     let parent = NodeId(1);
     t.nodes.push(Node {
+        active: true,
         terminal: true,
         key: vec![3],
         pages: vec![12],
