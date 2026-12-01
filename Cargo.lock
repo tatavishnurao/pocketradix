@@ -158,6 +158,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kv-pool"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "radix-core",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
