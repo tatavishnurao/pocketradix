@@ -30,6 +30,9 @@ pub fn evict_pages(tree: &mut RadixTree, n_tokens: usize) -> Vec<u32> {
         tree.nodes[parent.0 as usize]
             .children
             .retain(|id| id.0 as usize != index);
+        if tree.nodes[parent.0 as usize].children.is_empty() {
+            tree.nodes[parent.0 as usize].terminal = true;
+        }
         freed.append(&mut tree.nodes[index].pages);
         tree.nodes[index].key.clear();
         tree.nodes[index].parent = None;
