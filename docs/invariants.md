@@ -19,7 +19,7 @@ Rules the tree must hold after every operation. `invariants::check` enforces the
 
 `check` validates root shape, nonempty edges, parent/child links, reachability,
 unique sibling first tokens, one page entry per token, unique page ownership,
-and parent lock counts. The arena currently contains only live nodes.
+and parent lock counts. Evicted slots are marked inactive and IDs are never reused. All active nodes must be reachable; inactive slots must not be reachable.
 
 Split preservation, eviction safety and matching correctness require operation
 history and are verified by operation tests, rather than a single snapshot.
@@ -33,3 +33,10 @@ and copies its lock count into the new prefix node. Active locks can therefore
 be released using their original node IDs. Duplicate incoming prefix pages are
 returned to the caller; only pages for the uncached suffix become tree-owned.
 Incoming pages must be distinct allocations not already owned by the tree.
+
+Eviction scans unlocked leaves by `(last_access, NodeId)`, removing whole edges.
+Matching updates recency and now requires mutable access. Insertion also updates
+recency. `evict_pages` returns released page IDs; `evict` returns their count.
+Redundant unlocked unary nodes are compressed after eviction and unlock.
+Inactive arena slots retain no pages and are not reused; arena metadata can grow
+with repeated insertion/eviction until a future reclamation strategy is added.
