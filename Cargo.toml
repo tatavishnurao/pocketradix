@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/radix-core", "crates/kv-pool"]
+members = ["crates/radix-core", "crates/kv-pool", "crates/runner"]
 resolver = "2"
 
 [workspace.package]
