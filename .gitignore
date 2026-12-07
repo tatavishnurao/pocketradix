@@ -1,6 +1,7 @@
 /target
 *.log
 .DS_Store
+*:Zone.Identifier
 
 # private planning notes
 /notes/
