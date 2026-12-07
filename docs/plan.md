@@ -6,7 +6,7 @@
 | locks | lock.rs | no locked node is ever evicted | 1 |
 | LRU eviction | evict.rs | invariants hold after every op | 1 |
 | KV page pool | crates/kv-pool | pool size matches hand computation | 2 |
-| model forward | crates/runner (not created yet) | greedy tokens match Hugging Face for 50 tokens | 3 |
+| model forward | crates/runner (config and flat CPU KV foundation) | greedy tokens match Hugging Face for 50 tokens; pending | 3 |
 | scheduler + measurement | crates/scheduler, bench/ (not created yet) | tailbench TTFT/ITL on shared-prefix workload | 4-6 |
 
 ## Verification review (2026-12-01)
@@ -18,7 +18,17 @@ Run `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings 
 | T0–T4 CPU tree | Oracle hand cases, split/page tests, invariant failure tests, 10,000 generated insert/match cases | Random tests provide evidence, not exhaustive proof |
 | T5–T7 ownership under pressure | Fixed 32-page pool, 10,000 generated sequences of up to 79 insert/match/lock/unlock/evict/allocate/free operations; invariants and ownership checked after each operation; oracle tracks surviving prefixes | T8 deterministic trace/replay now passes its pressure scenario |
 | Phase A+B exit | Current tests cover cached-prefix agreement, locked-page survival and page conservation under pressure | CPU pressure and trace/replay gates pass; this is test evidence rather than an exhaustive proof |
-| T9–T12 engine | No runner, scheduler, or benchmark implementation exists | HF token comparison, cache on/off equivalence, streaming boundaries, concurrency baseline, fairness, TTFT/ITL and memory measurements remain unverified |
+| T9–T12 engine | Runner config and flat CPU KV layout exist; scheduler and benchmark are absent | Weight loading, GPU forward pass, HF token comparison, cache on/off equivalence, streaming boundaries, concurrency baseline, fairness, TTFT/ITL and memory measurements remain unverified |
+
+## T9 first slice
+
+`crates/runner` reads local Hugging Face model dimensions and calculates the
+full-context f32 KV footprint without allocating it. `FlatKv` allocates a chosen
+number of positions and indexes separate key and value arrays by layer,
+position, KV head, and head dimension. Shape validation and independent
+read/write behavior have focused tests. This storage is a CPU layout prototype;
+model weights, tokenization, rotary embeddings, attention kernels, generation,
+and the five-prompt Hugging Face comparison remain the T9 completion gate.
 
 T7 adds a private cache tree and owner ledger: every page is free, request-owned,
 or tree-owned. Insert automatically releases duplicate prefix pages; eviction
